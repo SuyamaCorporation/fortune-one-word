@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今日のひとことお告げ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-slate-100 to-slate-200 min-h-screen">
+<div class="max-w-4xl mx-auto p-4">
+  <header class="mb-6 text-center">
+    <h1 class="text-3xl font-bold text-slate-800">今日のひとことお告げ</h1>
+    <p class="text-sm text-slate-600 mt-1" id="today-label"></p>
+  </header>
+
+  <main>
+    <section id="fortune-card" class="rounded-2xl shadow-2xl p-8 mb-6 text-center min-h-[280px] flex flex-col justify-center items-center transition-all">
+      <div id="luck-label" class="text-6xl font-extrabold mb-4 tracking-widest"></div>
+      <p id="advice" class="text-lg leading-relaxed max-w-xl"></p>
+    </section>
+
+    <div class="flex flex-wrap gap-2 justify-center mb-8">
+      <button id="copy-btn" class="cursor-pointer bg-slate-700 hover:bg-slate-800 text-white px-4 py-2 rounded-lg">シェア用テキストをコピー</button>
+      <button id="reset-history" class="cursor-pointer bg-red-100 hover:bg-red-200 text-red-700 px-4 py-2 rounded-lg">履歴クリア</button>
+    </div>
+
+    <section>
+      <h2 class="text-xl font-bold text-slate-800 mb-3">履歴（直近7日）</h2>
+      <div id="history" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3"></div>
+    </section>
+  </main>
+
+  <footer class="mt-10 text-xs text-slate-500 text-center">app-factory-fortune-one-word-v1 / localStorage 保存</footer>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'app-factory-fortune-one-word-v1';
+  const LUCKS = [
+    { name: '大吉', bg: 'bg-yellow-300', text: 'text-yellow-900', card: 'bg-gradient-to-br from-yellow-200 to-yellow-400' },
+    { name: '吉',   bg: 'bg-green-300',  text: 'text-green-900',  card: 'bg-gradient-to-br from-green-200 to-green-400' },
+    { name: '中吉', bg: 'bg-sky-300',    text: 'text-sky-900',    card: 'bg-gradient-to-br from-sky-200 to-sky-400' },
+    { name: '小吉', bg: 'bg-slate-300',  text: 'text-slate-900',  card: 'bg-gradient-to-br from-slate-200 to-slate-400' },
+    { name: '凶',   bg: 'bg-red-300',    text: 'text-red-900',    card: 'bg-gradient-to-br from-red-200 to-red-400' },
+  ];
+  const ADVICES = [
+    '朝の白湯で身体を整え、午前中に大事な決断を下しなさい。',
+    '思い出した懐かしい人へ短い便りを送ると運が開ける。',
+    '部屋の北側を整えると金運が巡る。引き出しを一つ片付けよ。',
+    '人の話を最後まで聞くだけで信頼が積み上がる日。',
+    '迷ったときは値段ではなく素材で選ぶと吉。',
+    '昼食に旬の野菜を一品足すと午後の集中力が増す。',
+    '机の上の不要な紙を捨てると新しい縁が舞い込む。',
+    '夕暮れの散歩が思考の靄を払う特効薬となる。',
+    '初めて入る店で大きな発見がある日。冒険を恐れるな。',
+    '黙って手を動かす時間が、後の自信を作る。',
+    '誰かの小さな親切に気付ける一日にすると吉。',
+    '声に出して感謝を伝えると、巡り巡って戻ってくる。',
+    '使い古した道具を労り、磨くことで運気が整う。',
+    '夜更かしを避け、星より早く眠ると翌朝が冴える。',
+    '青色のものを身につけると判断力が増す。',
+    '懐かしい音楽を一曲聴いてから出かけると吉。',
+    '一杯のお茶を丁寧に淹れる時間が運気を呼ぶ。',
+    '面倒に思える連絡を先に済ますと、午後が軽くなる。',
+    '財布の中の不要なレシートを抜くと金回り改善。',
+    '冷蔵庫の奥を見直すと、無駄を減らせる日。',
+    '苦手な相手にも先に挨拶を。流れが変わる。',
+    '読みかけの本を一章だけ進めると気が落ち着く。',
+    '右手で書いた一文が今日のお守りになる。書き留めよ。',
+    '昨日の自分より半歩だけ進めば十分な日。',
+    '靴を磨くと、行く先の運が開ける。',
+    '小銭を募金箱へ。返ってくるのは安心という形。',
+    '湯船に浸かる時間が判断ミスを減らす。',
+    '言い訳より先に「やってみます」と口にせよ。',
+    '今日選んだ服装が幸運の合図になる。色を意識せよ。',
+    '深呼吸三回。それだけで景色が変わる場面がある。',
+    '美味しいものを誰かと分け合うと運気倍増。',
+    '小さな約束ほど守ると信頼の貯金が増える。',
+    '夜空を見上げる余裕があれば、今日は十分成功した日。',
+  ];
+
+  function hashDate(d){
+    const s = d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+    let h = 5381;
+    for(let i=0;i<s.length;i++) h = ((h<<5)+h) + s.charCodeAt(i);
+    return Math.abs(h);
+  }
+  function pickFortune(d){
+    const h = hashDate(d);
+    const luck = LUCKS[h % LUCKS.length];
+    const advice = ADVICES[(h>>3) % ADVICES.length];
+    return { luck, advice };
+  }
+  function ymd(d){
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function loadHistory(){
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'); } catch(e){ return {}; }
+  }
+  function saveHistory(h){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(h));
+  }
+  function updateHistory(today, f){
+    const h = loadHistory();
+    h[ymd(today)] = { luck: f.luck.name, advice: f.advice };
+    // keep last 30
+    const keys = Object.keys(h).sort();
+    while(keys.length > 30){ delete h[keys.shift()]; }
+    saveHistory(h);
+  }
+  function render(){
+    const today = new Date();
+    const f = pickFortune(today);
+    document.getElementById('today-label').textContent = ymd(today)+'（日付シードで同日同結果）';
+    const card = document.getElementById('fortune-card');
+    card.className = 'rounded-2xl shadow-2xl p-8 mb-6 text-center min-h-[280px] flex flex-col justify-center items-center transition-all '+f.luck.card;
+    const lab = document.getElementById('luck-label');
+    lab.textContent = f.luck.name;
+    lab.className = 'text-6xl font-extrabold mb-4 tracking-widest '+f.luck.text;
+    document.getElementById('advice').textContent = f.advice;
+    updateHistory(today, f);
+    renderHistory();
+  }
+  function renderHistory(){
+    const h = loadHistory();
+    const today = new Date();
+    const arr = [];
+    for(let i=0;i<7;i++){
+      const d = new Date(today); d.setDate(today.getDate()-i);
+      const k = ymd(d);
+      const rec = h[k];
+      arr.push({ date: k, rec });
+    }
+    const el = document.getElementById('history');
+    el.innerHTML = arr.map(a => {
+      if(!a.rec) return `<div class="bg-white rounded-lg p-2 text-xs text-slate-400 text-center">${a.date.slice(5)}<br>—</div>`;
+      const luck = LUCKS.find(l => l.name === a.rec.luck) || LUCKS[0];
+      return `<div class="bg-white rounded-lg p-2 text-xs text-center shadow-sm">
+        <div class="text-slate-500">${a.date.slice(5)}</div>
+        <div class="font-bold text-lg ${luck.text}">${a.rec.luck}</div>
+        <div class="text-slate-600 mt-1 line-clamp-3">${a.rec.advice.slice(0,30)}…</div>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('copy-btn').addEventListener('click', () => {
+    const today = new Date();
+    const f = pickFortune(today);
+    const txt = `【今日のお告げ ${ymd(today)}】\n${f.luck.name}\n${f.advice}`;
+    navigator.clipboard.writeText(txt).then(()=>{
+      alert('コピーしました');
+    }).catch(()=>{
+      prompt('コピーしてください:', txt);
+    });
+  });
+  document.getElementById('reset-history').addEventListener('click', () => {
+    if(confirm('履歴を全て削除しますか？')){
+      localStorage.removeItem(STORAGE_KEY);
+      renderHistory();
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
